@@ -1,71 +1,160 @@
-import 'package:flutter_application_1/shared/data-access/rest/base_model.dart';
+import 'dart:io';
+import 'package:dio/io.dart';
+import 'package:flutter_application_1/shared/data-access/rest/cache_manager.dart';
+import 'package:flutter_application_1/shared/data-model/common/base_model.dart';
 import 'package:flutter_application_1/shared/utils/config/app_config.dart';
-import 'package:http/http.dart' as http;
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:injectable/injectable.dart';
+import 'package:dio/dio.dart';
+import 'package:mime/mime.dart';
+
+final dio = Dio(BaseOptions(validateStatus: (int? status) {
+  return status != null && status >= 200 && status < 300 || status == 304;
+}));
+final cacheManager = CacheManager();
 
 @singleton
 class HttpService {
   IConfig config;
   final Map<String, String> defaultHeaders = {
-    'Content-Type': 'application/json'
+    Headers.contentTypeHeader: 'application/json'
   };
 
   HttpService(this.config);
 
-  Uri getUrl(String endpoint) {
-    return Uri.parse('${config.baseUrl}/$endpoint');
+  String getUrl(String endpoint) {
+    return '${config.baseUrl}/$endpoint';
   }
 
-  Future<Map<String, dynamic>> getResource(String url,
-      {Map<String, String>? headers}) async {
-    final response = await http.get(
-      getUrl(url),
+  Options _getOptions({
+    Map<String, String>? headers,
+    bool cacheable = false,
+  }) {
+    return Options(
       headers: headers ?? defaultHeaders,
+      extra: {'cache': cacheable},
     );
-
-    return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> getResources(String url,
-      {Map<String, String>? headers}) async {
-    final response = await http.get(
-      getUrl(url),
-      headers: headers ?? defaultHeaders,
-    );
+  void initHttpClient(List<Interceptor> interceptors, bool trustSelfSigned) {
+    for (final interceptor in interceptors) {
+      dio.interceptors.add(interceptor);
+    }
+    cacheManager.attachToDio(dio);
 
-    return jsonDecode(response.body) as List<dynamic>;
+    if (trustSelfSigned) {
+      (dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
+        final client = HttpClient();
+        client.badCertificateCallback = (cert, host, port) => trustSelfSigned;
+        return client;
+      };
+    }
   }
 
-  Future<Map<String, dynamic>> put<T extends ResourceDto>(String url, T body,
-      {Map<String, String>? headers}) async {
-    final response = await http.put(
+  Future<Map<String, dynamic>> getResource(
+    String url, {
+    Map<String, String>? headers,
+    bool cacheable = false,
+  }) async {
+    final response = await dio.get(
       getUrl(url),
-      body: jsonEncode(body.toJson()),
-      headers: headers ?? defaultHeaders,
+      options: _getOptions(cacheable: cacheable, headers: headers),
     );
 
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    return response.data;
   }
 
-  Future<Map<String, dynamic>> post<T extends ResourceDto>(String url, T body,
-      {Map<String, String>? headers}) async {
-    final response = await http.post(
+  Future<List<dynamic>> getResources(
+    String url, {
+    Dto? params,
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+    bool cacheable = false,
+  }) async {
+    final response = await dio.get(
       getUrl(url),
-      body: jsonEncode(body.toJson()),
-      headers: headers ?? defaultHeaders,
+      options: _getOptions(cacheable: cacheable, headers: headers),
+      queryParameters: params?.toJson(),
+      cancelToken: cancelToken,
     );
 
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    return response.data;
+  }
+
+  Future<List<dynamic>> searchResources<T extends Dto>(
+    String url,
+    T? body, {
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+    bool cacheable = false,
+  }) async {
+    final response = await dio.post(
+      getUrl(url),
+      data: body != null ? jsonEncode(body.toJson()) : null,
+      options: _getOptions(cacheable: cacheable, headers: headers),
+      cancelToken: cancelToken,
+    );
+
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> put<T extends Dto>(String url, T body,
+      {Map<String, String>? headers}) async {
+    final response = await dio.put(
+      getUrl(url),
+      data: jsonEncode(body.toJson()),
+      options: Options(headers: headers ?? defaultHeaders),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(response.data);
+    }
+
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> post<T extends Dto>(String url, T? body,
+      {Map<String, String>? headers}) async {
+    final response = await dio.post(
+      getUrl(url),
+      data: body != null ? jsonEncode(body.toJson()) : null,
+      options: Options(headers: headers ?? defaultHeaders),
+    );
+
+    return response.data;
   }
 
   Future<void> delete(String url, {Map<String, String>? headers}) async {
-    await http.delete(
+    await dio.delete(
       getUrl(url),
-      headers: headers ?? defaultHeaders,
+      options: Options(headers: headers ?? defaultHeaders),
     );
     return;
+  }
+
+  Future<Map<String, dynamic>> postImage<T extends Dto>(String url, File? file,
+      {Map<String, String>? headers}) async {
+    final filename = file?.path.split('/').last;
+
+    final formData = FormData.fromMap({
+      'avatars': file != null && filename != null
+          ? [
+              MultipartFile.fromBytes(
+                await file.readAsBytes(),
+                filename: filename,
+                contentType: DioMediaType.parse(lookupMimeType(filename)!),
+              )
+            ]
+          : [],
+    });
+
+    final response = await dio.post(
+      getUrl(url),
+      data: formData,
+      options: Options(headers: headers ?? defaultHeaders),
+    );
+
+    return response.data;
   }
 }

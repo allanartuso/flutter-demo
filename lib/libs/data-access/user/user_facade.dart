@@ -5,6 +5,6 @@ import 'package:flutter_application_1/shared/utils/store/form/models/form_facade
 import 'package:injectable/injectable.dart';
 
 @singleton
-class UserFacade extends AbstractFormFacade<User, UserState> {
+class UserFacade extends AbstractFormFacade<User, User, UserState> {
   UserFacade({required UserEffects effects}) : super(effects: effects);
 }

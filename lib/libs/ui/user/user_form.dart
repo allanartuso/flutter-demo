@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/libs/data-model/user/user_model.dart';
-import 'package:flutter_application_1/shared/ui/form/input.dart';
+import 'package:flutter_application_1/shared/ui/form/text_input.dart';
 import 'package:flutter_application_1/shared/ui/layout/gap.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_application_1/l10n/app_localizations.dart';
 
 class UserForm extends StatefulWidget {
   final User user;
@@ -51,7 +51,7 @@ class _UserFormState extends State<UserForm> {
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
-            children: gap(children: [
+            children: gap([
               DemoTextFormField(
                 controller: _emailController,
                 labelText: i18n.user_form_email,

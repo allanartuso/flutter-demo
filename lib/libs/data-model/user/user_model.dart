@@ -1,4 +1,4 @@
-import 'package:flutter_application_1/shared/data-access/rest/base_model.dart';
+import 'package:flutter_application_1/shared/data-model/common/base_model.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
@@ -62,7 +62,7 @@ Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
       'birthDate': instance.birthDate,
     };
 
-class UserFilter {
+class UserFilter implements Dto {
   String? id;
   String? email;
   String? firstName;
@@ -71,4 +71,16 @@ class UserFilter {
 
   UserFilter(
       {this.id, this.email, this.firstName, this.lastName, this.birthDate});
+
+  @override
+  Map<String, dynamic> toJson() => _$UserFilterToJson(this);
 }
+
+Map<String, dynamic> _$UserFilterToJson(UserFilter instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'email': instance.email,
+      'firstName': instance.firstName,
+      'lastName': instance.lastName,
+      'birthDate': instance.birthDate,
+    };

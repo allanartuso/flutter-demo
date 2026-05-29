@@ -1,8 +1,7 @@
-import 'package:flutter_application_1/shared/data-access/rest/base_model.dart';
+import 'package:flutter_application_1/shared/data-model/common/base_model.dart';
 import 'package:flutter_application_1/shared/data-access/rest/rest_service.dart';
 
-abstract class FormRepository<DTO extends ResourceDto,
-    CREATE_DTO extends ResourceDto> {
+abstract class FormRepository<DTO extends ResourceDto, CREATE_DTO extends Dto> {
   final String url;
   final HttpService httpService;
   final DTO Function(Map<String, dynamic> json) fromJson;

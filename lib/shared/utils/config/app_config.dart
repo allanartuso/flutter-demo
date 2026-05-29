@@ -1,11 +1,12 @@
 import 'package:injectable/injectable.dart';
 
 abstract class IConfig {
-  String get baseUrl;
+  late String baseUrl;
 }
 
 @Singleton(as: IConfig)
 class AppConfig extends IConfig {
-  @override
-  String get baseUrl => "http://localhost:3000";
+  AppConfig() {
+    baseUrl = 'https://demo.app/api';
+  }
 }
